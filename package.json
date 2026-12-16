@@ -1,0 +1,55 @@
+{
+	"name": "@orynlabs/n8n-nodes-smsgo",
+	"version": "0.1.1",
+	"description": "n8n node for SMSGo: send SMS to Brazilian phone numbers (codes, alerts and campaigns)",
+	"license": "MIT",
+	"homepage": "https://github.com/sms-go/n8n-nodes-smsgo#readme",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"smsgo",
+		"sms",
+		"brazil",
+		"otp"
+	],
+	"author": {
+		"name": "Oryn Labs",
+		"email": "contato@smsgo.com.br"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/sms-go/n8n-nodes-smsgo.git"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/SmsGoApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/SmsGo/SmsGo.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "^1.6.4",
+		"eslint": "9.39.4",
+		"prettier": "3.8.3",
+		"release-it": "21.2.0",
+		"typescript": "5.9.3"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}

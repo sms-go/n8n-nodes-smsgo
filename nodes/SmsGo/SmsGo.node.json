@@ -1,0 +1,10 @@
+{
+	"node": "@orynlabs/n8n-nodes-smsgo.smsGo",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Communication"],
+	"resources": {
+		"credentialDocumentation": [{ "url": "https://github.com/sms-go/n8n-nodes-smsgo#credentials" }],
+		"primaryDocumentation": [{ "url": "https://github.com/sms-go/n8n-nodes-smsgo#readme" }]
+	}
+}
