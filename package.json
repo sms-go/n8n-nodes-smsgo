@@ -1,6 +1,6 @@
 {
 	"name": "@orynlabs/n8n-nodes-smsgo",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "n8n node for SMSGo: send SMS to Brazilian phone numbers (codes, alerts and campaigns)",
 	"license": "MIT",
 	"homepage": "https://github.com/sms-go/n8n-nodes-smsgo#readme",
