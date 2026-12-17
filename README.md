@@ -47,7 +47,7 @@ SMSGo posts `sms.status` events, signed with HMAC-SHA256, to the webhook URL set
 
 ## Compatibility
 
-Tested with n8n 1.x and the `@n8n/node-cli` 1.6 toolchain.
+Built with `@n8n/node-cli` 1.6 (n8n nodes API version 1). Requires n8n 1.0 or later.
 
 ## Resources
 
