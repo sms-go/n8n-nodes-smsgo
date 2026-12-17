@@ -29,7 +29,9 @@ The node exchanges the key for an access token and renews it automatically when 
 
 Each SMS costs one credit per segment: 160 characters, or 70 when the text has emoji or special characters.
 
-The SMS API accepts up to 120 send requests per minute per user. For more than a few dozen recipients, use **Send Batch**.
+The SMS API accepts up to 120 send requests per minute per user. When the limit is hit, the node waits for the minute to reset and tries once more (nothing is sent by the refused request). For more than a few dozen recipients, use **Send Batch**.
+
+If a **Send Batch** run fails after earlier batches were accepted, the error lists the IDs of the batches already sent. Do not re-run the whole workflow, or those messages go out twice.
 
 ## Recipes
 

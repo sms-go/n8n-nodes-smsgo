@@ -11,11 +11,21 @@ import {
 	type INodePropertyOptions,
 	type INodeType,
 	type INodeTypeDescription,
+	sleep,
 } from 'n8n-workflow';
 
 const BASE_URL = 'https://api.smsgo.com.br';
 // Limit of POST /v1/sms/send/multiple.
 const MAX_BATCH = 5000;
+
+function httpStatus(error: unknown): string {
+	const e = error as {
+		httpCode?: string | null;
+		statusCode?: number;
+		response?: { status?: number };
+	};
+	return String(e.httpCode ?? e.response?.status ?? e.statusCode ?? '');
+}
 
 async function smsGoRequest(
 	this: IExecuteFunctions | ILoadOptionsFunctions,
@@ -23,12 +33,36 @@ async function smsGoRequest(
 	path: string,
 	body?: IDataObject,
 ): Promise<IDataObject> {
-	return (await this.helpers.httpRequestWithAuthentication.call(this, 'smsGoApi', {
-		method,
-		url: `${BASE_URL}${path}`,
-		body,
-		json: true,
-	})) as IDataObject;
+	const options = { method, url: `${BASE_URL}${path}`, body, json: true };
+	try {
+		return (await this.helpers.httpRequestWithAuthentication.call(
+			this,
+			'smsGoApi',
+			options,
+		)) as IDataObject;
+	} catch (error) {
+		if (httpStatus(error) !== '429') throw new NodeApiError(this.getNode(), error as JsonObject);
+	}
+	// 429 means nothing was sent: wait for the 60 s window to reset and try once more.
+	await sleep(61_000);
+	return (await this.helpers.httpRequestWithAuthentication.call(
+		this,
+		'smsGoApi',
+		options,
+	)) as IDataObject;
+}
+
+function asNodeError(
+	this: IExecuteFunctions,
+	error: unknown,
+	itemIndex?: number,
+): NodeApiError | NodeOperationError {
+	if (error instanceof NodeApiError || error instanceof NodeOperationError) return error;
+	return new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
+}
+
+function errorJson(error: NodeApiError | NodeOperationError): IDataObject {
+	return { error: error.message, description: error.description ?? undefined };
 }
 
 const smsTypeField = {
@@ -128,7 +162,8 @@ export class SmsGo implements INodeType {
 				default: '',
 				required: true,
 				displayOptions: { show: { resource: ['sms'], operation: ['send', 'sendBatch'] } },
-				description: 'Text of the SMS. Each 160 characters (70 with emoji or special characters) count as one segment.',
+				description:
+					'Text of the SMS. Each 160 characters (70 with emoji or special characters) count as one segment.',
 			},
 			{
 				...smsTypeField,
@@ -173,17 +208,24 @@ export class SmsGo implements INodeType {
 			// The API takes one route per request, so items are grouped by SMS type.
 			const groups = new Map<string, { messages: IDataObject[]; itemIndexes: number[] }>();
 			for (let i = 0; i < items.length; i++) {
-				const smsTypeId = String(this.getNodeParameter('smsTypeId', i, ''));
-				const message: IDataObject = {
-					phone: this.getNodeParameter('phone', i) as string,
-					message: this.getNodeParameter('message', i) as string,
-				};
-				const group = groups.get(smsTypeId) ?? { messages: [], itemIndexes: [] };
-				group.messages.push(message);
-				group.itemIndexes.push(i);
-				groups.set(smsTypeId, group);
+				try {
+					const smsTypeId = String(this.getNodeParameter('smsTypeId', i, ''));
+					const message: IDataObject = {
+						phone: this.getNodeParameter('phone', i) as string,
+						message: this.getNodeParameter('message', i) as string,
+					};
+					const group = groups.get(smsTypeId) ?? { messages: [], itemIndexes: [] };
+					group.messages.push(message);
+					group.itemIndexes.push(i);
+					groups.set(smsTypeId, group);
+				} catch (error) {
+					const nodeError = asNodeError.call(this, error, i);
+					if (!this.continueOnFail()) throw nodeError;
+					returnData.push({ json: errorJson(nodeError), pairedItem: { item: i } });
+				}
 			}
 
+			const acceptedSendIds: string[] = [];
 			for (const [smsTypeId, group] of groups) {
 				for (let start = 0; start < group.messages.length; start += MAX_BATCH) {
 					const body: IDataObject = { messages: group.messages.slice(start, start + MAX_BATCH) };
@@ -193,10 +235,23 @@ export class SmsGo implements INodeType {
 						.map((item) => ({ item }));
 					try {
 						const response = await smsGoRequest.call(this, 'POST', '/v1/sms/send/multiple', body);
+						if (response.id) acceptedSendIds.push(String(response.id));
 						returnData.push({ json: response, pairedItem });
 					} catch (error) {
-						if (!this.continueOnFail()) throw new NodeApiError(this.getNode(), error as JsonObject);
-						returnData.push({ json: { error: (error as Error).message }, pairedItem });
+						const nodeError = asNodeError.call(this, error);
+						if (!this.continueOnFail()) {
+							// Earlier batches were already sent and charged: say so, or a retry sends them twice.
+							if (acceptedSendIds.length) {
+								nodeError.description = [
+									nodeError.description,
+									`Batches already sent before this one, do not resend them: ${acceptedSendIds.join(', ')}.`,
+								]
+									.filter(Boolean)
+									.join(' — ');
+							}
+							throw nodeError;
+						}
+						returnData.push({ json: errorJson(nodeError), pairedItem });
 					}
 				}
 			}
@@ -228,8 +283,9 @@ export class SmsGo implements INodeType {
 				}
 				returnData.push({ json: response, pairedItem: { item: i } });
 			} catch (error) {
-				if (!this.continueOnFail()) throw new NodeApiError(this.getNode(), error as JsonObject);
-				returnData.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
+				const nodeError = asNodeError.call(this, error, i);
+				if (!this.continueOnFail()) throw nodeError;
+				returnData.push({ json: errorJson(nodeError), pairedItem: { item: i } });
 			}
 		}
 		return [returnData];
