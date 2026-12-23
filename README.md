@@ -8,6 +8,8 @@ n8n community node for [SMSGo](https://smsgo.com.br): send SMS to Brazilian phon
 
 In n8n, go to **Settings → Community Nodes → Install** and enter `@orynlabs/n8n-nodes-smsgo`. See the [n8n community nodes guide](https://docs.n8n.io/integrations/community-nodes/installation/).
 
+On n8n 3, the **Install** button only shows for unverified nodes when the instance runs with `N8N_UNVERIFIED_PACKAGES_ENABLED=true`.
+
 ## Credentials
 
 1. Create an account at [smsgo.com.br](https://smsgo.com.br) and open **Minha conta → API**.
